@@ -1,0 +1,11 @@
+{
+  "name": "dev-harness-marketplace",
+  "owner": { "name": "nogataka" },
+  "plugins": [
+    {
+      "name": "dev-harness",
+      "source": "./",
+      "description": "AI-driven development workflow harness for Claude Code"
+    }
+  ]
+}

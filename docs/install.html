@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>インストール | DevHarness</title>
+<meta name="description" content="DevHarness を Claude Code に入れ、対象プロジェクトで最初の依頼を出すまでの手順です。">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="site-head"><div class="in">
+<a class="brand" href="index.html"><span class="mark"></span>DevHarness</a>
+<nav><a href="index.html" class="">ハーネスとは</a><a href="install.html" class=" on">インストール</a><a href="usage.html" class="">使い方</a><a href="commands.html" class="hide-sm">コマンド</a><a href="https://github.com/nogataka/dev-harness">GitHub</a></nav>
+</div></header>
+<section class="page-hero"><div class="in"><div class="kicker">INSTALL GUIDE</div><h1>インストールガイド</h1><p>DevHarness を Claude Code に入れ、対象プロジェクトで最初の依頼を出すまでの手順です。</p></div></section>
+<div class="layout"><nav class="toc"><b>目次</b><a href="#req">1. 必要なもの</a><a href="#plugin">2. プラグインとして入れる</a><a href="#clone">3. リポジトリから読み込む</a><a href="#init">4. 初期化する</a><a href="#gates">5. 検査を登録する</a><a href="#commit">6. 設定をコミット</a><a href="#first">7. 最初の依頼</a><a href="#update">8. 更新と削除</a><a href="#trouble">9. うまくいかないとき</a></nav>
+<main>
+
+<section id="req"><h2><span class="no">1</span>必要なもの</h2>
+<table>
+<tr><th>もの</th><th>確かめ方</th><th>補足</th></tr>
+<tr><td>Claude Code</td><td><code>claude --version</code></td><td>ログインしていなければ <code>claude auth login</code></td></tr>
+<tr><td>Python 3</td><td><code>python3 --version</code></td><td>コントローラーと保護パスのフックが使います。追加のパッケージは不要です</td></tr>
+<tr><td>Git</td><td><code>git --version</code></td><td>対象プロジェクトは Git リポジトリである必要があります</td></tr>
+</table>
+<p>あわせて、対象プロジェクトで lint・型検査・テスト・E2E を実行するコマンドを用意しておきます。DevHarness はそのコマンドを呼んで合否を判定します。</p>
+</section>
+
+<section id="plugin"><h2><span class="no">2</span>プラグインとして入れる</h2>
+<p class="lead">いちばん簡単な方法です。Claude Code を開き、入力欄で次の2行を実行します。</p>
+<pre><code>/plugin marketplace add nogataka/dev-harness
+/plugin install dev-harness@dev-harness-marketplace</code></pre>
+<p>入ったかどうかは、次のコマンドで確かめます。対応している作業の種類と、主なコマンドが表示されます。</p>
+<pre><code>/dev-harness:help</code></pre>
+<div class="note">コマンドはすべて <code>/dev-harness:</code> で始まります。入力欄で <code>/dev-harness</code> まで打つと候補が出ます。</div>
+</section>
+
+<section id="clone"><h2><span class="no">3</span>リポジトリから読み込む</h2>
+<p>中身を読んでから使いたい場合や、手元で改造したい場合はこちらです。取得したフォルダを、起動のたびにプラグインとして読み込みます。</p>
+<pre><code>git clone https://github.com/nogataka/dev-harness.git ~/dev-harness
+cd /path/to/your-project
+claude --plugin-dir ~/dev-harness</code></pre>
+<p>テストは取得したフォルダで実行できます。模擬の CLI で動くため、Claude の利用料はかかりません。</p>
+<pre><code>cd ~/dev-harness
+python3 -m unittest discover -s tests</code></pre>
+</section>
+
+<section id="init"><h2><span class="no">4</span>対象プロジェクトを初期化する</h2>
+<p>対象プロジェクトの Git ルートで Claude Code を開き、次を実行します。</p>
+<pre><code>/dev-harness:setup</code></pre>
+<p>リポジトリから読み込んだ場合は、ターミナルから直接初期化しても同じです。</p>
+<pre><code>python3 ~/dev-harness/controller/run.py init</code></pre>
+<p>次の2つのファイルができます。</p>
+<table>
+<tr><th>ファイル</th><th>中身</th></tr>
+<tr><td><code>.harness/config.json</code></td><td>検査コマンドと実行の設定。次のステップで書きます</td></tr>
+<tr><td><code>.harness/tasks/example.json</code></td><td>タスク契約の見本</td></tr>
+</table>
+</section>
+
+<section id="gates"><h2><span class="no">5</span>4つの検査コマンドを登録する</h2>
+<p><code>.harness/config.json</code> を開き、<code>commands</code> の右側を、そのプロジェクトで実際に使う、1回で終わるコマンドに書き換えます。左側のキーは変えません。コマンドは文字列の配列で書きます。</p>
+<h3>npm のプロジェクトの例</h3>
+<pre><code>{
+  "version": "0.1.0",
+  "max_wall_seconds": 900,
+  "auto_review": true,
+  "commands": {
+    "lint": ["npm", "run", "lint"],
+    "typecheck": ["npm", "run", "typecheck"],
+    "test": ["npm", "test"],
+    "e2e": ["npm", "run", "test:e2e"]
+  }
+}</code></pre>
+<h3>Python のプロジェクトの例</h3>
+<pre><code>{
+  "version": "0.1.0",
+  "max_wall_seconds": 900,
+  "auto_review": true,
+  "commands": {
+    "lint": ["python3", "-m", "ruff", "check", "."],
+    "typecheck": ["python3", "-m", "mypy", "."],
+    "test": ["python3", "-m", "pytest", "-q"],
+    "e2e": ["python3", "-m", "pytest", "tests/e2e", "-q"]
+  }
+}</code></pre>
+<table>
+<tr><th>項目</th><th>意味</th></tr>
+<tr><td><code>version</code></td><td>設定ファイルの形式のバージョンです。<code>"0.1.0"</code> のままにします</td></tr>
+<tr><td><code>max_wall_seconds</code></td><td>1回の実行にかけてよい時間（秒）です。7200 まで指定できます</td></tr>
+<tr><td><code>auto_review</code></td><td><code>true</code> にすると、検査のあとに別の Claude セッションが独立レビューをします</td></tr>
+<tr><td><code>commands</code></td><td>lint・typecheck・test・e2e の4つの検査コマンドです</td></tr>
+</table>
+<div class="note warn">ここに書いたコマンドは、対象リポジトリで実際に実行されます。信頼できるコマンドだけを書いてください。</div>
+</section>
+
+<section id="commit"><h2><span class="no">6</span>設定をコミットする</h2>
+<p>タスクは、追跡しているファイルに未コミットの変更がない状態から始めます。実行記録はコミットしないよう、<code>.gitignore</code> に足してから設定をコミットします。</p>
+<pre><code>grep -qxF '/.harness/runs/' .gitignore 2&gt;/dev/null || printf '\n/.harness/runs/\n' &gt;&gt; .gitignore
+git add .gitignore .harness/config.json
+git commit -m "Configure DevHarness checks"</code></pre>
+</section>
+
+<section id="first"><h2><span class="no">7</span>最初の依頼を出す</h2>
+<p>準備はこれで終わりです。Claude Code の入力欄で、ふだんの言葉で依頼します。</p>
+<pre><code>/dev-harness:request README.md に開発時の確認手順を追加してください。変更は README.md だけにしてください。</code></pre>
+<p>タスク契約の案が表示されたら、内容を読んで「この内容で実行してください」と返します。流れの詳細は<a href="usage.html">使い方</a>を参照してください。</p>
+</section>
+
+<section id="update"><h2><span class="no">8</span>更新と削除</h2>
+<table>
+<tr><th>したいこと</th><th>プラグインで入れた場合</th><th>リポジトリから読み込んだ場合</th></tr>
+<tr><td>最新にする</td><td><code>/plugin marketplace update dev-harness-marketplace</code></td><td><code>git -C ~/dev-harness pull</code></td></tr>
+<tr><td>削除する</td><td><code>/plugin uninstall dev-harness@dev-harness-marketplace</code></td><td>フォルダを削除し、<code>--plugin-dir</code> を付けずに起動する</td></tr>
+</table>
+<p>対象プロジェクトの <code>.harness/</code> は、プラグインを削除しても残ります。要らなければ手で削除してください。</p>
+</section>
+
+<section id="trouble"><h2><span class="no">9</span>うまくいかないとき</h2>
+<table>
+<tr><th>症状</th><th>確かめること</th></tr>
+<tr><td><code>/dev-harness:</code> の候補が出ない</td><td><code>/plugin</code> で一覧を開き、dev-harness が有効か確かめます。<code>--plugin-dir</code> の場合はパスが合っているか確かめます</td></tr>
+<tr><td>状態が <code>BLOCKED</code> になる</td><td><code>.harness/runs/&lt;run ID&gt;/state.json</code> の <code>reason</code> と、同じフォルダのログを読みます</td></tr>
+<tr><td><code>Invalid configuration</code></td><td><code>version</code> が <code>"0.1.0"</code> か、<code>max_wall_seconds</code> が 1〜7200 の数か確かめます</td></tr>
+<tr><td>開始前に止まる</td><td>追跡ファイルに未コミットの変更がないか、<code>git status --short</code> で確かめます</td></tr>
+<tr><td>Claude を呼べない</td><td><code>claude auth status</code> でログイン状態を確かめます</td></tr>
+</table>
+</section>
+
+</main></div>
+<footer class="site-foot"><div class="in">
+<span>DevHarness ・ MIT License ・ Claude Code 用の開発ハーネス</span>
+<span><a href="https://github.com/nogataka/dev-harness">GitHub</a> ・ <a href="install.html">インストール</a> ・ <a href="usage.html">使い方</a> ・ <a href="commands.html">コマンド</a></span>
+</div></footer>
+</body>
+</html>

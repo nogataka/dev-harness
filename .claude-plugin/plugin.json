@@ -1,0 +1,9 @@
+{
+  "name": "dev-harness",
+  "version": "1.1.0",
+  "description": "AI-driven development workflow harness for Claude Code: task contracts, approval, quality gates, independent review and recorded evidence.",
+  "author": { "name": "nogataka" },
+  "homepage": "https://nogataka.github.io/dev-harness/",
+  "repository": "https://github.com/nogataka/dev-harness",
+  "license": "MIT"
+}

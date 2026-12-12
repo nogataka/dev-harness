@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>コマンド一覧 | DevHarness</title>
+<meta name="description" content="DevHarness のスラッシュコマンド、手順書、担当の一覧です。">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="site-head"><div class="in">
+<a class="brand" href="index.html"><span class="mark"></span>DevHarness</a>
+<nav><a href="index.html" class="">ハーネスとは</a><a href="install.html" class="">インストール</a><a href="usage.html" class="">使い方</a><a href="commands.html" class="hide-sm on">コマンド</a><a href="https://github.com/nogataka/dev-harness">GitHub</a></nav>
+</div></header>
+<section class="page-hero"><div class="in"><div class="kicker">COMMANDS</div><h1>コマンドとスキルの一覧</h1><p>DevHarness のスラッシュコマンド、手順書、担当の一覧です。</p></div></section>
+<div class="layout"><nav class="toc"><b>目次</b><a href="#basic">1. 基本</a><a href="#quality">2. 品質</a><a href="#parallel">3. 並列と復旧</a><a href="#eval">4. 評価と検証</a><a href="#playbooks">5. 手順書</a><a href="#agents">6. 担当</a></nav>
+<main>
+
+<section id="basic"><h2><span class="no">1</span>基本のコマンド</h2>
+<table><tr><th>コマンド</th><th>すること</th></tr>
+<tr><td><code>/dev-harness:setup</code></td><td>対象プロジェクトを初期化し、<code>.harness/config.json</code> を作ります</td></tr>
+<tr><td><code>/dev-harness:request &lt;依頼文&gt;</code></td><td>自然文の依頼からタスク契約の案を作り、承認を取ってから実行します</td></tr>
+<tr><td><code>/dev-harness:run &lt;契約のパス&gt;</code></td><td>保存済みのタスク契約を実行します</td></tr>
+<tr><td><code>/dev-harness:help</code></td><td>対応している作業の種類と主なコマンドを表示します</td></tr>
+</table></section>
+
+<section id="quality"><h2><span class="no">2</span>品質のためのコマンド</h2>
+<table><tr><th>コマンド</th><th>すること</th></tr>
+<tr><td><code>/dev-harness:architect</code></td><td>受入条件をインターフェース・型・境界・リスクにひも付け、代案と決定を記録します</td></tr>
+<tr><td><code>/dev-harness:impact</code></td><td>呼び出し元・依存・契約・データ移行を調べ、必要な回帰テストを洗い出します</td></tr>
+<tr><td><code>/dev-harness:tdd</code></td><td>失敗を再現し、失敗するテストを書いてから最小の修正をします</td></tr>
+<tr><td><code>/dev-harness:review</code></td><td>実装者の結論ではなく、契約と差分をもとに独立したレビューをします</td></tr>
+<tr><td><code>/dev-harness:verify</code></td><td>信頼済みの検査を実行し、受入条件とテストをひも付けてログを残します。終了コードだけで網羅を判断しません</td></tr>
+<tr><td><code>/dev-harness:correct</code></td><td>繰り返す失敗を見つけ、回帰テストつきの構造的な制約を提案します</td></tr>
+<tr><td><code>/dev-harness:reflect</code></td><td>記録された失敗から改善を提案します。ルールは自動では変えません</td></tr>
+</table></section>
+
+<section id="parallel"><h2><span class="no">3</span>並列と復旧のコマンド</h2>
+<table><tr><th>コマンド</th><th>すること</th></tr>
+<tr><td><code>/dev-harness:arena</code></td><td>同じ課題を2つ以上の候補で別々に解き、受入条件ごとに比べて選びます。自動ではマージしません</td></tr>
+<tr><td><code>/dev-harness:swarm</code></td><td>課題を担当範囲が重ならないように分け、依存の順に統合します。衝突したら止まり、統合後にすべての検査をやり直します</td></tr>
+<tr><td><code>/dev-harness:recovery</code></td><td>保存された状態とログから、中断した実行を再開します。外部への操作は繰り返しません</td></tr>
+<tr><td><code>/dev-harness:delivery</code></td><td>対象コミットと CI の結果を確かめます。PR の作成は明示の許可があるときだけで、マージはしません</td></tr>
+</table>
+<p>Arena と Swarm は計画ファイルを用意して、コントローラーから実行します。計画ファイルの書き方は <a href="https://github.com/nogataka/dev-harness/blob/main/docs/ORCHESTRATION.md">ORCHESTRATION.md</a> を参照してください。</p>
+<pre><code>python3 ~/dev-harness/controller/orchestrate.py start .harness/arena.json
+python3 ~/dev-harness/controller/orchestrate.py status &lt;run ID&gt;
+python3 ~/dev-harness/controller/orchestrate.py resume &lt;run ID&gt;</code></pre>
+</section>
+
+<section id="eval"><h2><span class="no">4</span>評価と検証ケースのコマンド</h2>
+<table><tr><th>コマンド</th><th>すること</th></tr>
+<tr><td><code>/dev-harness:eval</code></td><td>同じ課題・同じベースのコミットで、ハーネスあり・なしを繰り返し比べます。測れなかった値は推測で埋めません</td></tr>
+<tr><td><code>/dev-harness:verification-factory</code></td><td>状態・イベント・遷移・禁止状態を書いた契約から、正しい手順と不正な手順の検証ケースを自動で作り、実装に当てます</td></tr>
+<tr><td><code>/dev-harness:formal-verification</code></td><td>禁止状態と許される遷移を決め、決めた範囲を総当たりで調べます。調べた範囲を超えて正しいとは主張しません</td></tr>
+</table></section>
+
+<section id="playbooks"><h2><span class="no">5</span>手順書の一覧</h2>
+<p><code>skills/run/playbooks/</code> に、作業の場面ごとの短い手順書があります。どれも「契約の範囲・承認・時間の上限・証拠の決まりを優先し、外部への操作は明示の承認なしに行わない」という共通の決まりに従います。</p>
+<table><tr><th>手順書</th><th>場面</th></tr>
+<tr><td>feature / bugfix / refactor / investigation</td><td>作業の種類ごとの基本の進め方。<code>/dev-harness:run</code> が使います</td></tr>
+<tr><td>autonomous-run / autopilot-full / autopilot-stack</td><td>上限を決めた無人の実行、複数の契約の連続実行、積み重ねる変更</td></tr>
+<tr><td>multi-phase-plan / session-pickup / pause-safely</td><td>フェーズに分けた計画、前回の続きから再開、安全な中断</td></tr>
+<tr><td>runtime-forensics / trace-forensics</td><td>実行時の障害の調査、実行記録からの原因の特定</td></tr>
+<tr><td>perf / hillclimb / eval</td><td>性能の改善、1つの指標を少しずつ上げる、比較評価</td></tr>
+<tr><td>prototype / visual-parity / authoring-skill</td><td>試作、見た目の再現、スキルの作成</td></tr>
+<tr><td>opening-pr / babysit / shipping / worktree-cleanup</td><td>PR の準備、CI の見守り、リリース、作業用コピーの片付け</td></tr>
+</table></section>
+
+<section id="agents"><h2><span class="no">6</span>担当（サブエージェント）</h2>
+<table><tr><th>担当</th><th>役割</th><th>使える道具</th></tr>
+<tr><td>worker</td><td>契約にしたがって実装します</td><td>制限なし（編集を含む）</td></tr>
+<tr><td>reviewer</td><td>契約と差分を独立に確かめ、受入条件ごとに判定します。ファイルは変更しません</td><td>Read・Grep・Glob</td></tr>
+<tr><td>investigator</td><td>読み取り専用で調査し、根拠をまとめます</td><td>Read・Grep・Glob</td></tr>
+</table></section>
+
+</main></div>
+<footer class="site-foot"><div class="in">
+<span>DevHarness ・ MIT License ・ Claude Code 用の開発ハーネス</span>
+<span><a href="https://github.com/nogataka/dev-harness">GitHub</a> ・ <a href="install.html">インストール</a> ・ <a href="usage.html">使い方</a> ・ <a href="commands.html">コマンド</a></span>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "required_gates": [
+    "lint",
+    "typecheck",
+    "test",
+    "e2e"
+  ],
+  "max_attempts": 3,
+  "auto_merge": false
+}
