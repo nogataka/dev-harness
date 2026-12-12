@@ -18,7 +18,7 @@ pre code{background:none;padding:0;color:inherit}
 .site-head .in{max-width:1120px;margin:0 auto;padding:0 24px;height:52px;display:flex;align-items:center;gap:22px}
 .brand{font-weight:700;letter-spacing:.02em;color:var(--navy-d);text-decoration:none;font-size:16px;display:flex;align-items:center;gap:8px}
 .brand .mark{width:20px;height:20px;border:2px solid var(--navy);border-radius:2px;position:relative}
-.brand .mark::after{content:"";position:absolute;left:3px;right:3px;top:6px;height:4px;background:var(--navy)}
+.brand .mark::after{content:"";position:absolute;left:3px;right:3px;top:6px;height:4px;background:#7FA6D9}
 .site-head nav{display:flex;gap:18px;margin-left:auto;font-size:13.5px}
 .site-head nav a{color:var(--sub);text-decoration:none;padding:4px 0;border-bottom:2px solid transparent}
 .site-head nav a:hover{color:var(--navy-d);border-bottom-color:var(--navy-m)}
