@@ -52,7 +52,7 @@
 <rect x="20" y="244" width="844" height="44" rx="3" fill="#FBF1E1" stroke="#9A5B00" stroke-dasharray="4 3"/>
 <text x="442" y="271" text-anchor="middle" fill="#1E2430">改ざん検知（ステップ8）：設定やファイルが途中で変わったら止める</text>
 </g></svg>
-<figcaption>このページで作る mini_harness.py の全体図。ステップごとに部品を1つずつ足していきます。CI は、GitHub Actions のように push のたびにテストを自動で実行する仕組みです</figcaption>
+<figcaption>このページで作る mini_harness.py の全体図。ステップごとに部品を1つずつ足していきます。CI は、push やプルリクエストなどをきっかけにテストを自動で実行する仕組みです（GitHub Actions など）。mini_harness は AWAITING_CI を記録して終わり、CI の起動や結果の取得はしません</figcaption>
 </figure>
 <h3>必要なもの</h3>
 <table>
@@ -96,7 +96,7 @@ subprocess.run(["claude", "-p", sys.argv[1]])</code></pre>
 <tr><td>何をもって完了か</td><td>エージェントが「直しました」と言えば、それで終わってしまいます</td></tr>
 <tr><td>本当に動くか</td><td>テストが落ちたままでも気づきません</td></tr>
 <tr><td>触ってよい範囲</td><td>設定ファイルや秘密情報まで書き換えられます</td></tr>
-<tr><td>何が起きたか</td><td>画面を閉じると、経緯が残りません</td></tr>
+<tr><td>何が起きたか</td><td>依頼・変更・検査結果をひとまとめにした記録が、ハーネス側に残りません</td></tr>
 </table>
 <p>この4つを1つずつ埋めていくのが、このあとのステップです。モデルの賢さはそのままで、外側の仕組みだけで結果の確かさを上げていきます。</p>
 </section>
@@ -386,7 +386,7 @@ git reset --hard HEAD~1</code></pre>
 <p>レビュアーには2つの制限をかけます。</p>
 <ul>
 <li>ファイルを書き換えない立場に置きます。直せる立場だと、確かめる代わりに直してしまうからです。本物の Claude Code では読む道具だけを渡します（ステップ12）。mini_harness ではあわせて、レビューの前後で指紋を比べ、書き換えがあれば止めます。</li>
-<li>結果は決まった形の JSON で返させます。条件ごとに PASS / FAIL と根拠がそろっていなければ、合格にしません。</li>
+<li>結果は決まった形の JSON で返させます。条件ごとに PASS / FAIL と、空でない文字列の根拠がそろっていなければ、合格にしません。</li>
 </ul>
 <pre><code>REVIEW_PROMPT = """あなたは独立したレビュアーです。ファイルは変更せず、読むだけで確かめてください。
 次のタスク契約の受入条件を 1 つずつ確かめ、JSON だけを返してください。
@@ -399,7 +399,8 @@ TASK_JSON: {task}"""</code></pre>
     rows = obj.get("acceptance", [])
     return (obj.get("verdict") == "PASS"
             and sorted(r.get("criterion") for r in rows) == sorted(acceptance)
-            and all(r.get("status") == "PASS" and str(r.get("evidence", "")).strip() for r in rows))</code></pre>
+            and all(r.get("status") == "PASS" and isinstance(r.get("evidence"), str)
+                    and r["evidence"].strip() for r in rows))</code></pre>
 <pre><code>def review(run, cfg, task):
     before = fingerprint(run.repo)
     run.save("AWAITING_REVIEW", fingerprint=before)
@@ -444,7 +445,7 @@ print(json.dumps({"verdict": verdict, "acceptance": rows}, ensure_ascii=False))<
 </section>
 
 <section id="s10"><h2><span class="no">10</span>危ない書き込みをフックで止める</h2>
-<p>ここまでの部品は、エージェントが終わったあとに確かめるものでした。最後の部品は、エージェントが動いている最中に、危ない操作をその場で止めます。</p>
+<p>契約と承認はエージェントを呼ぶ前に、検査とレビューはエージェントが終わったあとに確かめました。最後の部品は、エージェントが動いている最中に、危ない操作をその場で止めます。</p>
 <p>Claude Code には、道具を使う直前に任意のコマンドを挟める「フック」があります。<code>PreToolUse</code> フックは、編集の対象などを JSON で受け取り、終了コード 2 を返すとその操作を取りやめさせます。</p>
 <h3>tools/guard.py</h3>
 <pre><code>"""PreToolUse フック: 守りたい場所への書き込みを、編集の直前に拒否する。"""
@@ -557,6 +558,7 @@ agent-1.log  agent-2.log  review.log  state.json</code></pre>
 
 <section id="s12"><h2><span class="no">12</span>本物の Claude Code につなぐ</h2>
 <p>偽エージェントで仕組みを確かめたら、設定の <code>agent</code> と <code>reviewer</code> の2行を Claude Code に差し替えます。<code>commands</code> と <code>locked</code> はそのまま残します。ハーネスの本体は1行も変えません。これが、エージェントとハーネスを分けておく利点です。</p>
+<p>動かす前に、偽エージェントが書き換えた <code>calc.py</code> を <code>git restore calc.py</code> で戻し、設定と契約の変更をコミットします。未コミットの変更があると、ハーネスは始めずに止まります。</p>
 <pre><code>{
   "agent": ["claude", "-p", "{prompt}", "--permission-mode", "acceptEdits"],
   "reviewer": ["claude", "-p", "{prompt}", "--output-format", "json",
@@ -584,10 +586,10 @@ agent-1.log  agent-2.log  review.log  state.json</code></pre>
 <tr><td>タスク契約</td><td><code>validate_task</code></td><td><code>schemas/task.schema.json</code>・<code>controller/run.py</code></td><td>調査用の type、仕様との対応表（task-link）</td></tr>
 <tr><td>承認ゲート</td><td><code>requires_approval</code> の確認</td><td><code>controller/run.py</code>・<code>controller/request_task.py</code></td><td>依頼文から案を作る、案のハッシュ固定、承認は1回だけ使える</td></tr>
 <tr><td>記録</td><td><code>Run</code></td><td><code>controller/run.py</code>・<code>controller/log_redaction.py</code></td><td>ログの伏せ字、利用量と費用の記録、全体の時間上限</td></tr>
-<tr><td>検査ゲート</td><td><code>run_gates</code></td><td><code>policies/quality.json</code>・<code>controller/verification.py</code></td><td>4つの検査を必須に、受入条件ごとの確認、影響範囲の確認</td></tr>
+<tr><td>検査ゲート</td><td><code>run_gates</code></td><td><code>policies/quality.json</code>・<code>controller/verification.py</code></td><td>4つの検査を必須に。厳密な設定では、受入条件ごとの確認と影響範囲の確認も</td></tr>
 <tr><td>やり直し</td><td>ループと <code>feedback</code></td><td><code>controller/run.py</code>・<code>skills/run/playbooks/</code></td><td>作業の種類ごとの手順書と共通の原則を毎回渡す</td></tr>
 <tr><td>改ざん検知</td><td><code>fingerprint</code>・<code>digest</code></td><td><code>controller/quality.py</code></td><td>権限・リンクも含めた指紋、再開時の照合</td></tr>
-<tr><td>独立レビュー</td><td><code>review</code></td><td><code>controller/run.py</code>・<code>controller/quality.py</code>・<code>agents/reviewer.md</code></td><td>JSON Schema での形の固定、反例を探す2人目のレビュアー</td></tr>
+<tr><td>独立レビュー</td><td><code>review</code></td><td><code>controller/run.py</code>・<code>controller/quality.py</code>・<code>agents/reviewer.md</code></td><td>JSON Schema での形の固定。厳密な設定では、反例を探す2人目のレビュアーも</td></tr>
 <tr><td>フック</td><td><code>tools/guard.py</code></td><td><code>scripts/guard.py</code>・<code>hooks/hooks.json</code></td><td>プラグインとして自動で登録（対象は Edit と Write）</td></tr>
 </table>
 <p>このほか DevHarness には、mini_harness にない仕組みもあります。中断した実行の再開（recovery）、複数の候補を比べる Arena、作業を分けて並べる Swarm、組織で決まりを強制する管理ポリシーなどです。詳しくは<a href="commands.html">コマンド一覧</a>を参照してください。</p>

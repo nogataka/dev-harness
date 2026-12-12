@@ -118,7 +118,8 @@ def review_passed(log_text, acceptance):
     rows = obj.get("acceptance", [])
     return (obj.get("verdict") == "PASS"
             and sorted(r.get("criterion") for r in rows) == sorted(acceptance)
-            and all(r.get("status") == "PASS" and str(r.get("evidence", "")).strip() for r in rows))
+            and all(r.get("status") == "PASS" and isinstance(r.get("evidence"), str)
+                    and r["evidence"].strip() for r in rows))
 
 
 def review(run, cfg, task):
