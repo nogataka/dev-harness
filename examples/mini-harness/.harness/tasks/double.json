@@ -1,0 +1,11 @@
+{
+  "id": "CALC-1",
+  "type": "bugfix",
+  "goal": "double(x) が x の 2 倍を返すように直します。",
+  "acceptance": [
+    "double(3) が 6 を返します。",
+    "double(0) が 0 を返します。"
+  ],
+  "requires_approval": false,
+  "max_attempts": 3
+}

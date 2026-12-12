@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ハーネスを学ぶ | DevHarness</title>
+<meta name="description" content="小さなハーネスを Python でいちから組み立てながら、AIエージェントハーネスがどのように作られているかを順に学びます。">
+<link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+<header class="site-head"><div class="in">
+<a class="brand" href="index.html"><span class="mark"></span>DevHarness</a>
+<nav><a href="index.html" class="">ハーネスとは</a><a href="install.html" class="">インストール</a><a href="usage.html" class="">使い方</a><a href="learn.html" class=" on">ハーネスを学ぶ</a><a href="commands.html" class="hide-sm">コマンド</a><a href="https://github.com/nogataka/dev-harness">GitHub</a></nav>
+</div></header>
+<section class="page-hero"><div class="in"><div class="kicker">LEARN STEP BY STEP</div><h1>ハーネスを学ぶ</h1><p>小さなハーネスを Python でいちから組み立てながら、AIエージェントハーネスがどのように作られているかを順に学びます。</p></div></section>
+<div class="layout"><nav class="toc"><b>目次</b><a href="#intro">0. 作るもの</a><a href="#s1">1. 呼ぶだけ</a><a href="#s2">2. 練習用の準備</a><a href="#s3">3. タスク契約</a><a href="#s4">4. 承認ゲート</a><a href="#s5">5. 記録</a><a href="#s6">6. 検査ゲート</a><a href="#s7">7. やり直し</a><a href="#s8">8. 改ざん検知</a><a href="#s9">9. 独立レビュー</a><a href="#s10">10. フック</a><a href="#s11">11. 動かす</a><a href="#s12">12. 本物につなぐ</a><a href="#map">13. DevHarness との対応</a><a href="#next">14. 練習問題</a></nav>
+<main>
+
+<section id="intro"><h2><span class="no">0</span>このページで作るもの</h2>
+<p class="lead">ハーネスは、AIエージェントの外側で「何をさせるか」「完了をどう判定するか」「何を止めるか」を決める仕組みです。このページでは、その仕組みを Python の小さなプログラム <code>mini_harness.py</code>（約190行）として、いちから組み立てます。</p>
+<p>部品は1ステップに1つずつ足します。どの部品も DevHarness の中に同じ考え方の実装があり、各ステップの終わりに対応するファイルを示します。読み終えるころには、DevHarness のコードを自分で読み進められるようになります。</p>
+<figure>
+<svg viewBox="0 0 880 300" role="img" aria-label="このページで作るハーネスの全体図">
+<defs><marker id="la" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#173F73"/></marker>
+<marker id="lr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#A33A3A"/></marker></defs>
+<g font-size="13" font-family="sans-serif">
+<rect x="20" y="40" width="120" height="64" rx="3" fill="#E8EEF6" stroke="#173F73"/>
+<text x="80" y="66" text-anchor="middle" font-weight="700" fill="#0F2C52">タスク契約</text><text x="80" y="88" text-anchor="middle" fill="#566070" font-size="11.5">ステップ3</text>
+<rect x="170" y="40" width="120" height="64" rx="3" fill="#E8EEF6" stroke="#173F73"/>
+<text x="230" y="66" text-anchor="middle" font-weight="700" fill="#0F2C52">承認ゲート</text><text x="230" y="88" text-anchor="middle" fill="#566070" font-size="11.5">ステップ4</text>
+<rect x="320" y="40" width="120" height="64" rx="3" fill="#173F73"/>
+<text x="380" y="66" text-anchor="middle" font-weight="700" fill="#fff">エージェント</text><text x="380" y="88" text-anchor="middle" fill="#C9D6E8" font-size="11.5">実装する</text>
+<rect x="470" y="40" width="120" height="64" rx="3" fill="#E8EEF6" stroke="#173F73"/>
+<text x="530" y="66" text-anchor="middle" font-weight="700" fill="#0F2C52">検査ゲート</text><text x="530" y="88" text-anchor="middle" fill="#566070" font-size="11.5">ステップ6</text>
+<rect x="620" y="40" width="120" height="64" rx="3" fill="#E8EEF6" stroke="#173F73"/>
+<text x="680" y="66" text-anchor="middle" font-weight="700" fill="#0F2C52">独立レビュー</text><text x="680" y="88" text-anchor="middle" fill="#566070" font-size="11.5">ステップ9</text>
+<rect x="768" y="48" width="96" height="48" rx="3" fill="#E6F3EB" stroke="#2E7D4F"/>
+<text x="816" y="71" text-anchor="middle" font-weight="700" fill="#2E7D4F" font-size="12">AWAITING</text><text x="816" y="87" text-anchor="middle" font-weight="700" fill="#2E7D4F" font-size="12">_CI</text>
+<line x1="140" y1="72" x2="168" y2="72" stroke="#173F73" stroke-width="1.6" marker-end="url(#la)"/>
+<line x1="290" y1="72" x2="318" y2="72" stroke="#173F73" stroke-width="1.6" marker-end="url(#la)"/>
+<line x1="440" y1="72" x2="468" y2="72" stroke="#173F73" stroke-width="1.6" marker-end="url(#la)"/>
+<line x1="590" y1="72" x2="618" y2="72" stroke="#173F73" stroke-width="1.6" marker-end="url(#la)"/>
+<line x1="740" y1="72" x2="766" y2="72" stroke="#173F73" stroke-width="1.6" marker-end="url(#la)"/>
+<path d="M530,104 L530,138 L380,138 L380,106" fill="none" stroke="#A33A3A" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#lr)"/>
+<text x="455" y="156" text-anchor="middle" fill="#A33A3A" font-size="12">不合格なら結果を渡してやり直す（ステップ7）</text>
+<rect x="320" y="0" width="120" height="26" rx="3" fill="#F8E8E8" stroke="#A33A3A"/>
+<text x="380" y="18" text-anchor="middle" fill="#A33A3A" font-size="12">保護パスのフック</text>
+<text x="452" y="18" fill="#566070" font-size="11.5">ステップ10：危ない書き込みを止める</text>
+<line x1="380" y1="26" x2="380" y2="40" stroke="#A33A3A" stroke-width="1.6"/>
+<rect x="20" y="186" width="844" height="44" rx="3" fill="#FBFCFE" stroke="#566070" stroke-dasharray="4 3"/>
+<text x="442" y="213" text-anchor="middle" fill="#1E2430">記録（ステップ5）：state.json・エージェントの出力・検査のログを run ごとのフォルダに残す</text>
+<rect x="20" y="244" width="844" height="44" rx="3" fill="#FBF1E1" stroke="#9A5B00" stroke-dasharray="4 3"/>
+<text x="442" y="271" text-anchor="middle" fill="#1E2430">改ざん検知（ステップ8）：設定やファイルが途中で変わったら止める</text>
+</g></svg>
+<figcaption>このページで作る mini_harness.py の全体図。ステップごとに部品を1つずつ足していきます。CI は、GitHub Actions のように push のたびにテストを自動で実行する仕組みです</figcaption>
+</figure>
+<h3>必要なもの</h3>
+<table>
+<tr><th>もの</th><th>用途</th></tr>
+<tr><td>Python 3.9 以上</td><td>ハーネスを書いて動かします。追加のパッケージは使いません</td></tr>
+<tr><td>Git</td><td>「変更前の状態」を覚えておくために使います</td></tr>
+<tr><td>Claude Code（任意）</td><td>ステップ12で本物のエージェントにつなぐときだけ使います</td></tr>
+</table>
+<div class="note ok">ステップ11までは、決まった動きをする「練習用の偽エージェント」を使います。AI を呼ばないので利用料はかからず、何度動かしても同じ結果になります。</div>
+<h3>サンプルを手元に用意する</h3>
+<p>DevHarness のリポジトリを GitHub から取得し、<code>examples/mini-harness</code> を別の場所に写します。写した先で Git の履歴を新しく作るので、DevHarness のフォルダの中では動かさないでください。次の例は、ホームフォルダに取得した場合です。</p>
+<pre><code>git clone https://github.com/nogataka/dev-harness.git ~/dev-harness
+cp -R ~/dev-harness/examples/mini-harness ~/mini-harness
+cd ~/mini-harness
+git init
+git add .
+git commit -m "mini-harness"</code></pre>
+<h3>完成形のファイル</h3>
+<p>完成したサンプル一式は GitHub の <a href="https://github.com/nogataka/dev-harness/tree/main/examples/mini-harness">examples/mini-harness</a> にあります。このページに載せる <code>mini_harness.py</code> のコードは、完成形から部品ごとに抜き出したものです。完成形を手元に置き、ファイルと見比べながら読み進めてください。各ステップの「試す」も完成形で動かします。</p>
+<table>
+<tr><th>ファイル</th><th>役割</th><th>作るステップ</th></tr>
+<tr><td><code>calc.py</code>・<code>test_calc.py</code></td><td>練習用のプロジェクト（バグ入り）とそのテスト</td><td>2</td></tr>
+<tr><td><code>tools/fake_agent.py</code></td><td>練習用の偽エージェント</td><td>2</td></tr>
+<tr><td><code>.harness/tasks/double.json</code></td><td>タスク契約</td><td>3</td></tr>
+<tr><td><code>mini_harness.py</code></td><td>ハーネス本体</td><td>3〜9</td></tr>
+<tr><td><code>.harness/config.json</code></td><td>エージェント・レビュアー・検査コマンドの設定</td><td>6</td></tr>
+<tr><td><code>tools/fake_reviewer.py</code></td><td>練習用の偽レビュアー</td><td>9</td></tr>
+<tr><td><code>tools/guard.py</code>・<code>.claude/settings.json</code></td><td>保護パスのフック</td><td>10</td></tr>
+</table>
+</section>
+
+<section id="s1"><h2><span class="no">1</span>まずはエージェントを呼ぶだけ</h2>
+<p>いちばん素朴な「ハーネス」は、エージェントに依頼文を渡して呼ぶだけのプログラムです。Claude Code なら、<code>claude -p</code> で1回きりの依頼を出せます。</p>
+<pre><code>import subprocess, sys
+
+# 依頼文をそのまま渡して、終わるのを待つだけ
+subprocess.run(["claude", "-p", sys.argv[1]])</code></pre>
+<p>これでもエージェントは動きます。ただ、次のことは誰も確かめていません。</p>
+<table>
+<tr><th>確かめていないこと</th><th>起きうること</th></tr>
+<tr><td>何をもって完了か</td><td>エージェントが「直しました」と言えば、それで終わってしまいます</td></tr>
+<tr><td>本当に動くか</td><td>テストが落ちたままでも気づきません</td></tr>
+<tr><td>触ってよい範囲</td><td>設定ファイルや秘密情報まで書き換えられます</td></tr>
+<tr><td>何が起きたか</td><td>画面を閉じると、経緯が残りません</td></tr>
+</table>
+<p>この4つを1つずつ埋めていくのが、このあとのステップです。モデルの賢さはそのままで、外側の仕組みだけで結果の確かさを上げていきます。</p>
+</section>
+
+<section id="s2"><h2><span class="no">2</span>練習用のプロジェクトを用意する</h2>
+<p>ハーネスの効果が見えるように、わざとバグを入れた小さなプロジェクトを作ります。<code>double(x)</code> は2倍を返すはずですが、<code>x + 2</code> になっています。</p>
+<h3>calc.py と test_calc.py</h3>
+<pre><code>def double(x):
+    return x + 2</code></pre>
+<pre><code>import unittest
+from calc import double
+
+
+class DoubleTest(unittest.TestCase):
+    def test_three(self):
+        self.assertEqual(double(3), 6)
+
+    def test_zero(self):
+        self.assertEqual(double(0), 0)
+
+
+if __name__ == "__main__":
+    unittest.main()</code></pre>
+<h3>練習用の偽エージェント</h3>
+<p>本物の AI の代わりに、決まった動きをするスクリプトを使います。1回目はわざと間違えて「完了です」と言い、検査の結果を受け取ったときだけ正しく直します。AI がよくやる「言っていることと結果が違う」状況を再現するためです。</p>
+<pre><code>"""練習用の偽エージェント。1 回目はわざと間違え、検査の結果を受け取ると正しく直す。"""
+import sys
+from pathlib import Path
+
+prompt = sys.argv[1]
+if "前回の検査が通りませんでした" in prompt:
+    Path("calc.py").write_text("def double(x):\n    return x * 2\n")
+    print("検査のログを読み、x * 2 に直しました。")
+else:
+    Path("calc.py").write_text("def double(x):\n    return x * 3\n")
+    print("直しました。完了です。")  # 実はまだ間違っている</code></pre>
+<div class="note">ステップ0で完成形を写して <code>git init</code> まで済ませた場合、この操作は済んでいます。ここでは、空のフォルダから自分で作るときの手順を示します。</div>
+<h3>Git で最初の状態を記録する</h3>
+<p>ハーネスは「どこから始めたか」を Git のコミットで覚えます。<code>.gitignore</code> には、検査で生まれるキャッシュと、このあと作る実行記録のフォルダを入れておきます。</p>
+<pre><code>mkdir mini-harness &amp;&amp; cd mini-harness
+# （ここに calc.py・test_calc.py・tools/fake_agent.py を置く）
+printf '__pycache__/\n.harness/runs/\n' &gt; .gitignore
+git init
+git add .
+git commit -m "練習用プロジェクト"</code></pre>
+</section>
+
+<section id="s3"><h2><span class="no">3</span>タスク契約を書く</h2>
+<p>最初の部品は「何をさせるか」を書いた約束、タスク契約です。自然な文の依頼は人によって読み方が変わります。そこで、目的と受入条件を JSON に書き出し、あとの検査とレビューの基準にします。</p>
+<pre><code>{
+  "id": "CALC-1",
+  "type": "bugfix",
+  "goal": "double(x) が x の 2 倍を返すように直します。",
+  "acceptance": [
+    "double(3) が 6 を返します。",
+    "double(0) が 0 を返します。"
+  ],
+  "requires_approval": false,
+  "max_attempts": 3
+}</code></pre>
+<table>
+<tr><th>項目</th><th>意味</th></tr>
+<tr><td><code>goal</code></td><td>何を達成するか</td></tr>
+<tr><td><code>acceptance</code></td><td>受入条件。「できたかどうか」を外から確かめられる文で書きます</td></tr>
+<tr><td><code>requires_approval</code></td><td>人の承認が済んだかどうか。ステップ4で使います</td></tr>
+<tr><td><code>max_attempts</code></td><td>やり直してよい回数の上限。ステップ7で使います</td></tr>
+</table>
+<p>ここから <code>mini_harness.py</code> を書いていきます。使うのは Python の標準ライブラリだけです。</p>
+<pre><code>import hashlib
+import json
+import subprocess
+import sys
+import uuid
+from pathlib import Path
+
+TYPES = {"feature", "bugfix", "refactor"}</code></pre>
+<p>ハーネスは、契約の形が正しいかを最初に確かめます。形が崩れた契約で走り出すと、あとで何を基準に判定したのかが分からなくなるからです。</p>
+<pre><code>def validate_task(task):
+    """契約の形が正しければ None、だめなら理由を返す。"""
+    if not isinstance(task, dict):
+        return "タスクは JSON オブジェクトにしてください"
+    if not str(task.get("id", "")).strip():
+        return "id がありません"
+    if task.get("type") not in TYPES:
+        return "type は feature / bugfix / refactor のいずれかです"
+    if not str(task.get("goal", "")).strip():
+        return "goal がありません"
+    acc = task.get("acceptance")
+    if not isinstance(acc, list) or not acc or not all(isinstance(a, str) and a.strip() for a in acc):
+        return "acceptance は空でない文字列のリストにしてください"
+    n = task.get("max_attempts", 3)
+    if isinstance(n, bool) or not isinstance(n, int) or not 1 &lt;= n &lt;= 3:
+        return "max_attempts は 1〜3 です"
+    return None</code></pre>
+<div class="note">受入条件は「ログインできます」のように、結果を観察できる文にします。「きれいに書く」のような文は、検査でもレビューでも合否を決められません。</div>
+<div class="note"><span class="tag">DevHarness では</span>契約の形は <a href="https://github.com/nogataka/dev-harness/blob/main/schemas/task.schema.json">schemas/task.schema.json</a> で決め、<a href="https://github.com/nogataka/dev-harness/blob/main/controller/run.py">controller/run.py</a> の <code>validate_task</code> で同じ内容を確かめます。type には調査用の <code>investigation</code> もあり、こちらは読み取り専用のエージェントに回します。</div>
+</section>
+
+<section id="s4"><h2><span class="no">4</span>承認ゲートを置く</h2>
+<p>次は「人が承認していない契約は実行しない」という決まりです。大事なのは既定値です。<code>requires_approval</code> を書き忘れたときは「承認が必要」として扱い、止めます。安全側に倒しておけば、書き忘れが事故になりません。</p>
+<p>あわせて、未コミットの変更がある状態では始めません。始める前の状態がはっきりしていないと、エージェントが何を変えたのかを切り分けられないからです。</p>
+<p>次のコードは <code>main</code> 関数の前半です。<code>run.block</code>（止めて理由を記録する）はステップ5、<code>digest</code>（ハッシュを取る）はステップ8で作ります。<code>main</code> の冒頭で、設定ファイルを <code>cfg</code> に、その中身のバイト列を <code>cfg_bytes</code> に読み込んでいます。</p>
+<pre><code>def main(task_path):
+    repo = Path.cwd()
+    cfg_bytes = (repo / ".harness" / "config.json").read_bytes()
+    cfg = json.loads(cfg_bytes)
+    task = json.loads(Path(task_path).read_text())
+    run = Run(repo)
+    run.save("NEW", task_id=task.get("id"))</code></pre>
+<pre><code>    error = validate_task(task)
+    if error:
+        return run.block(error)
+    if task.get("requires_approval", True):
+        return run.block("承認されていません。契約の requires_approval を false にしてください")
+    if subprocess.check_output(["git", "status", "--porcelain", "--untracked-files=no"], cwd=repo).strip():
+        return run.block("未コミットの変更があります。きれいな状態から始めてください")
+    base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+    run.save("PLANNED", base_commit=base, config_digest=digest(cfg_bytes))</code></pre>
+<h3>試す</h3>
+<p>完成形のフォルダで、契約の <code>requires_approval</code> を <code>true</code> にして実行すると、エージェントを呼ぶ前に止まります。止まるのは開始の前なので、<code>.harness/runs/</code> に記録が増えるだけで、プロジェクトのファイルは変わりません。試したら <code>false</code> に戻してください。</p>
+<pre><code>$ python3 mini_harness.py .harness/tasks/double.json
+[NEW]
+[BLOCKED]
+止めました: 承認されていません。契約の requires_approval を false にしてください（run: e57d2d6ee50e）</code></pre>
+<div class="note"><span class="tag">DevHarness では</span><code>/dev-harness:request</code> が依頼文から契約の案を作り、<code>requires_approval: true</code> のまま見せます。人が「実行」を選んだときだけ <code>false</code> にした写しを保存して実行します。案の内容はハッシュで固定され、承認したあとに書き換わっていれば実行しません（<a href="https://github.com/nogataka/dev-harness/blob/main/controller/request_task.py">controller/request_task.py</a>）。承認の有無を確かめて止めるのは <a href="https://github.com/nogataka/dev-harness/blob/main/controller/run.py">controller/run.py</a> です。</div>
+<div class="note warn">承認ゲートは「人が決めた」ことを記録して確かめる仕組みです。同じユーザーの権限で動く別のプログラムが契約ファイルを書き換えることまでは防げません。認証の仕組みではない点に注意してください。</div>
+</section>
+
+<section id="s5"><h2><span class="no">5</span>実行を記録する</h2>
+<p>ハーネスは、実行のたびに <code>.harness/runs/&lt;run ID&gt;/</code> というフォルダを作り、今の状態を <code>state.json</code> に書きます。コマンドの出力もすべてこのフォルダのログに残します。会話を閉じても、ここを読めば何が起きたかを追えます。</p>
+<pre><code>class Run:
+    def __init__(self, repo: Path):
+        self.repo = repo
+        self.dir = repo / ".harness" / "runs" / uuid.uuid4().hex[:12]
+        self.dir.mkdir(parents=True)
+        self.state = {"run_id": self.dir.name}
+
+    def save(self, phase, **kw):
+        """state.json を一時ファイル経由で置き換える（途中で落ちても壊れない）。"""
+        self.state.update(kw, phase=phase)
+        tmp = self.dir / "state.tmp"
+        tmp.write_text(json.dumps(self.state, ensure_ascii=False, indent=2))
+        tmp.replace(self.dir / "state.json")
+        print(f"[{phase}]")
+
+    def block(self, reason):
+        self.save("BLOCKED", reason=reason)
+        print(f"止めました: {reason}（run: {self.dir.name}）")
+        return 1
+
+    def execute(self, argv, name, timeout=300):
+        """コマンドを実行し、出力をログに残して終了コードを返す。"""
+        with open(self.dir / f"{name}.log", "wb") as log:
+            try:
+                return subprocess.run(argv, cwd=self.repo, stdout=log,
+                                      stderr=subprocess.STDOUT, timeout=timeout).returncode
+            except subprocess.TimeoutExpired:
+                return 124
+            except OSError:
+                return 127</code></pre>
+<p><code>save</code> は、一時ファイルに書いてから <code>replace</code> で置き換えます。書いている途中でプロセスが落ちても、<code>state.json</code> が半分だけ書かれた壊れた状態になりません。小さな工夫ですが、止まった実行を後から調べるときに効いてきます。</p>
+<p><code>execute</code> には時間の上限があります。エージェントや検査が止まらなくなっても、ハーネスの側で打ち切れます。</p>
+<div class="note"><span class="tag">DevHarness では</span><a href="https://github.com/nogataka/dev-harness/blob/main/controller/run.py">controller/run.py</a> の <code>save</code> と <code>block</code> が同じ形です。ログは保存する前に、既知の秘密値や認証情報の項目を伏せ字にします（<a href="https://github.com/nogataka/dev-harness/blob/main/controller/log_redaction.py">controller/log_redaction.py</a>）。実行全体にかけてよい時間も <code>max_wall_seconds</code> で決めます。</div>
+</section>
+
+<section id="s6"><h2><span class="no">6</span>検査ゲートで判定する</h2>
+<p>ここがハーネスの中心です。完了かどうかを、エージェントの言葉ではなく、検査コマンドの<b>終了コード</b>で決めます。0 なら合格、それ以外は不合格です。</p>
+<pre><code>def run_gates(run, commands, attempt):
+    results = []
+    for name, argv in commands.items():
+        code = run.execute(argv, f"{attempt}-{name}")
+        results.append({"gate": name, "exit": code, "log": f"{attempt}-{name}.log"})
+        print(f"  {name:&lt;6} {'PASS' if code == 0 else 'FAIL'}")
+    return results</code></pre>
+<p>どのコマンドで検査するかは、エージェントではなく人が設定ファイルに書きます。エージェントが自分で検査を選べると、通りやすい検査にすり替えられるからです。</p>
+<pre><code>{
+  "agent": ["python3", "tools/fake_agent.py", "{prompt}"],
+  "reviewer": ["python3", "tools/fake_reviewer.py", "{prompt}"],
+  "commands": {
+    "lint": ["python3", "-m", "py_compile", "calc.py"],
+    "test": ["python3", "-m", "unittest", "-q"]
+  },
+  "locked": ["test_calc.py", "tools/", ".gitignore"]
+}</code></pre>
+<table>
+<tr><th>項目</th><th>意味</th></tr>
+<tr><td><code>agent</code></td><td>エージェントを起動するコマンド。<code>{prompt}</code> の位置に指示文が入ります</td></tr>
+<tr><td><code>reviewer</code></td><td>レビュアーを起動するコマンド（ステップ9）</td></tr>
+<tr><td><code>commands</code></td><td>検査コマンド。上から順に実行します</td></tr>
+<tr><td><code>locked</code></td><td>エージェントに変えさせないファイルとフォルダ（ステップ8）</td></tr>
+</table>
+<p>設定のコマンドの中の <code>{prompt}</code> は、次の小さな関数で実際の指示文に置き換えます。</p>
+<pre><code>def fill(argv, prompt):
+    """設定のコマンド中の {prompt} を、実際の指示文に置き換える。"""
+    return [prompt if a == "{prompt}" else a for a in argv]</code></pre>
+<p>コマンドは文字列ではなく配列で書きます。シェルを通さずに実行するので、引数にどんな文字が入っても、別のコマンドとして解釈されません。</p>
+<div class="note"><span class="tag">DevHarness では</span>検査は lint・typecheck・test・e2e の4つに決まっていて、どれかが欠けた設定では実行しません（<a href="https://github.com/nogataka/dev-harness/blob/main/policies/quality.json">policies/quality.json</a>）。さらに厳密な設定では、受入条件1つずつに専用の確認コマンドをひも付け、条件ごとに合否を出します。</div>
+</section>
+
+<section id="s7"><h2><span class="no">7</span>不合格ならやり直させる</h2>
+<p>検査に落ちたら、そこで終わりにはしません。どの検査が落ちたかとログの場所をエージェントに渡し、もう一度実装させます。ただし回数には上限を設けます。上限がないと、直らない課題で延々と時間と費用を使い続けるからです。</p>
+<p>次は <code>main</code> 関数の後半です。<code>digest</code>・<code>fingerprint</code>・<code>changed_files</code> はステップ8、<code>review</code> はステップ9で作ります。</p>
+<pre><code>    feedback = ""
+    for attempt in range(1, task.get("max_attempts", 3) + 1):
+        run.save("IMPLEMENTING", attempt=attempt)
+        prompt = ("次のタスク契約を満たすように実装してください。\n"
+                  + json.dumps(task, ensure_ascii=False) + feedback)
+        if run.execute(fill(cfg["agent"], prompt), f"agent-{attempt}", timeout=900) != 0:
+            return run.block("エージェントが異常終了しました")
+        if digest((repo / ".harness" / "config.json").read_bytes()) != digest(cfg_bytes):
+            return run.block("実行中に設定が書き換えられました")
+        touched = [f for f in changed_files(repo, base)
+                   if any(f == x or f.startswith(x.rstrip("/") + "/") for x in cfg.get("locked", []))]
+        if touched:
+            return run.block(f"エージェントが検査やレビューの道具を書き換えました: {touched}")
+
+        run.save("VERIFYING")
+        before = fingerprint(repo)
+        results = run_gates(run, cfg["commands"], attempt)
+        run.save("VERIFYING", gates=results)
+        if fingerprint(repo) != before:
+            return run.block("検査コマンドがファイルを書き換えました")
+        if all(r["exit"] == 0 for r in results):
+            return review(run, cfg, task)
+        failed = [r for r in results if r["exit"] != 0]
+        feedback = ("\n\n前回の検査が通りませんでした。ログを読んで直してください: "
+                    + json.dumps(failed, ensure_ascii=False) + f"（ログの場所: {run.dir}）")
+    return run.block("やり直しの上限に達しました")</code></pre>
+<p>ファイルの末尾には、コマンドラインから <code>main</code> を呼ぶ2行があります（完成形を見てください）。</p>
+<p>ループの中で、ほかにも3つのことを確かめています。エージェントが異常終了したら止めること、設定が途中で書き換えられていないこと、テストやレビューの道具に手を入れていないことです。後の2つはステップ8で詳しく説明します。</p>
+<div class="note"><span class="tag">DevHarness では</span><code>max_attempts</code> は1〜3に限っています。やり直しのたびに、プレイブック（作業の種類ごとの手順書）・共通の原則・契約・前回の検査結果をまとめて渡します（<a href="https://github.com/nogataka/dev-harness/blob/main/skills/run/playbooks">skills/run/playbooks/</a>・<a href="https://github.com/nogataka/dev-harness/blob/main/principles/core.md">principles/core.md</a>）。</div>
+</section>
+
+<section id="s8"><h2><span class="no">8</span>途中の書き換えを見つける</h2>
+<p>検査で合否を決める仕組みには、抜け道があります。エージェントが設定ファイルの検査コマンドを「必ず成功するコマンド」に書き換えたり、落ちるテストを消したりすれば、何も直さずに合格できてしまいます。検査コマンド自体がファイルを書き換えることもあります。</p>
+<p>そこで、大事なものの<b>指紋</b>（SHA-256 のハッシュ）を取っておき、途中で変わっていないかを比べます。</p>
+<pre><code>def digest(data: bytes) -&gt; str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def fingerprint(repo: Path) -&gt; str:
+    """Git が追跡しているファイルと未追跡ファイルの中身をまとめたハッシュ。"""
+    out = subprocess.check_output(
+        ["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=repo)
+    h = hashlib.sha256()
+    for raw in sorted(set(out.split(b"\0")) - {b""}):
+        if raw.startswith(b".harness/runs/"):
+            continue  # 自分の記録は数えない
+        p = repo / raw.decode()
+        h.update(raw + b"\0" + (p.read_bytes() if p.is_file() else b"&lt;missing&gt;") + b"\0")
+    return h.hexdigest()</code></pre>
+<p>テストやレビューの道具、それに <code>.gitignore</code> は、設定の <code>locked</code> に書いておきます。<code>.gitignore</code> を書き換えられると、新しいファイルを隠せてしまうからです。エージェントの実行が終わるたびに、開始時のコミットからの差分を取り、<code>locked</code> のファイルが変わっていれば止めます。</p>
+<pre><code>def changed_files(repo, base):
+    """開始時のコミットから変わったファイル。新しいファイルは .gitignore の対象も含める。"""
+    diff = subprocess.check_output(["git", "diff", "--name-only", "-z", base], cwd=repo)
+    new = subprocess.check_output(["git", "ls-files", "--others", "-z"], cwd=repo)
+    # -z を付けると、特殊な文字を含むパスも引用符なしの元の形で返る
+    return [f.decode() for f in (diff + new).split(b"\0") if f]</code></pre>
+<table>
+<tr><th>比べるもの</th><th>いつ</th><th>変わっていたら</th></tr>
+<tr><td>設定ファイル</td><td>開始時とエージェントの実行後</td><td>「実行中に設定が書き換えられました」で止める</td></tr>
+<tr><td><code>locked</code> のファイル</td><td>エージェントの実行後</td><td>「エージェントが検査やレビューの道具を書き換えました」で止める</td></tr>
+<tr><td>プロジェクトのファイル全体</td><td>検査の前と後</td><td>「検査コマンドがファイルを書き換えました」で止める</td></tr>
+<tr><td>プロジェクトのファイル全体</td><td>レビューの前と後</td><td>「レビューの途中でファイルが変わりました」で止める</td></tr>
+</table>
+<h3>試す</h3>
+<p>ハーネスは未コミットの変更があると始めないので、試しの変更はいったんコミットしてから動かし、終わったら取り消します。練習用のフォルダの中だけで試してください。</p>
+<pre><code># 変更を加えたら
+git commit -am "試し"
+python3 mini_harness.py .harness/tasks/double.json
+# 終わったら、直前のコミットが「試し」であることを確かめてから元に戻す
+git log -1 --format=%s
+git reset --hard HEAD~1</code></pre>
+<p>検査コマンドの1つを、ファイルに1行書き足すコマンドに変えて実行すると、合否を見る前に止まります。</p>
+<pre><code>$ python3 mini_harness.py .harness/tasks/double.json
+...
+[BLOCKED]
+止めました: 検査コマンドがファイルを書き換えました（run: 32d2e173c5e4）</code></pre>
+<p>偽エージェントを「<code>test_calc.py</code> を空にする」動きに変えて実行すると、検査の前に止まります。</p>
+<pre><code>止めました: エージェントが検査やレビューの道具を書き換えました: ['test_calc.py']（run: 8b988d5de023）</code></pre>
+<div class="note warn">検査はプロジェクトのコードを読み込んで動かすので、エージェントが書いたコードは検査の中でも実行されます。mini_harness の確認は「うっかり」や「近道」を見つけるためのもので、悪意のあるコードを閉じ込めるものではありません。閉じ込めるには、サンドボックスやコンテナの中で動かします。</div>
+<div class="note"><span class="tag">DevHarness では</span><a href="https://github.com/nogataka/dev-harness/blob/main/controller/quality.py">controller/quality.py</a> の <code>fingerprint</code> はファイルの権限やシンボリックリンクまで含めます。設定・契約・承認の内容もそれぞれハッシュで固定し、中断した実行を再開するときに1つでも違えば再開を断ります。</div>
+</section>
+
+<section id="s9"><h2><span class="no">9</span>別の目でレビューする</h2>
+<p>検査に通っても、それで完了とは限りません。テストが受入条件を十分に確かめていないこともあるからです。そこで、実装したエージェントとは別のエージェント（レビュアー）に、受入条件を1つずつ確かめさせます。</p>
+<p>レビュアーには2つの制限をかけます。</p>
+<ul>
+<li>ファイルを書き換えない立場に置きます。直せる立場だと、確かめる代わりに直してしまうからです。本物の Claude Code では読む道具だけを渡します（ステップ12）。mini_harness ではあわせて、レビューの前後で指紋を比べ、書き換えがあれば止めます。</li>
+<li>結果は決まった形の JSON で返させます。条件ごとに PASS / FAIL と根拠がそろっていなければ、合格にしません。</li>
+</ul>
+<pre><code>REVIEW_PROMPT = """あなたは独立したレビュアーです。ファイルは変更せず、読むだけで確かめてください。
+次のタスク契約の受入条件を 1 つずつ確かめ、JSON だけを返してください。
+形式: {{"verdict": "PASS か FAIL", "acceptance": [{{"criterion": 条件の原文, "status": "PASS か FAIL", "evidence": 根拠}}]}}
+TASK_JSON: {task}"""</code></pre>
+<pre><code>def review_passed(log_text, acceptance):
+    obj = json.loads(log_text)
+    if isinstance(obj, dict) and isinstance(obj.get("result"), str):
+        obj = json.loads(obj["result"])  # claude --output-format json の外箱を外す
+    rows = obj.get("acceptance", [])
+    return (obj.get("verdict") == "PASS"
+            and sorted(r.get("criterion") for r in rows) == sorted(acceptance)
+            and all(r.get("status") == "PASS" and str(r.get("evidence", "")).strip() for r in rows))</code></pre>
+<pre><code>def review(run, cfg, task):
+    before = fingerprint(run.repo)
+    run.save("AWAITING_REVIEW", fingerprint=before)
+    prompt = REVIEW_PROMPT.format(task=json.dumps(task, ensure_ascii=False))
+    code = run.execute(fill(cfg["reviewer"], prompt), "review")
+    if fingerprint(run.repo) != before:
+        return run.block("レビューの途中でファイルが変わりました")
+    try:
+        ok = code == 0 and review_passed((run.dir / "review.log").read_text(), task["acceptance"])
+    except (ValueError, AttributeError, TypeError):
+        ok = False
+    if not ok:
+        return run.block("レビューが通りませんでした（review.log を確認）")
+    run.save("AWAITING_CI", reason="AI のレビューは通過。人か CI の確認がまだ必要です")
+    return 0</code></pre>
+<p>レビューに通っても、状態は「完了」ではなく <code>AWAITING_CI</code> にします。AI どうしの確認で終わらせず、最後は人か CI が確かめる、という線をコードで引いておくためです。</p>
+<h3>練習用の偽レビュアー</h3>
+<p>ステップ11まではこれを使います。実際に <code>calc.double</code> を呼んで、受入条件を確かめます。確かめる対象のコードは別のプロセスで動かします。同じプロセスで読み込むと、対象のコードが判定結果の出力に割り込めてしまうからです。</p>
+<pre><code>"""練習用の偽レビュアー。ファイルは書き換えず、別のプロセスで関数を呼んで受入条件を確かめる。"""
+import json
+import subprocess
+import sys
+
+task = json.loads(sys.argv[1].split("TASK_JSON:", 1)[1])
+
+
+def call(expr):
+    """確かめる対象のコードは別プロセスで動かし、このプロセスの出力に混ぜない。"""
+    p = subprocess.run([sys.executable, "-B", "-c", f"from calc import double; print(repr({expr}))"],
+                       capture_output=True, text=True, timeout=30)
+    lines = p.stdout.strip().splitlines()
+    return lines[-1] if p.returncode == 0 and lines else None
+
+
+checks = {"double(3) が 6 を返します。": call("double(3)") == "6",
+          "double(0) が 0 を返します。": call("double(0)") == "0"}
+rows = [{"criterion": c, "status": "PASS" if checks.get(c) else "FAIL",
+         "evidence": f"別プロセスで calc.double を呼んで確認: {c}"} for c in task["acceptance"]]
+verdict = "PASS" if all(r["status"] == "PASS" for r in rows) else "FAIL"
+print(json.dumps({"verdict": verdict, "acceptance": rows}, ensure_ascii=False))</code></pre>
+<div class="note"><span class="tag">DevHarness では</span>レビュアーは <code>--tools Read,Grep,Glob</code> で読む道具だけを持たせ、<code>--json-schema</code> で返す形を固定して起動します（<a href="https://github.com/nogataka/dev-harness/blob/main/controller/run.py">controller/run.py</a> の <code>review</code>）。返ってきた結果は <a href="https://github.com/nogataka/dev-harness/blob/main/controller/quality.py">controller/quality.py</a> の <code>review_result</code> で判定します。サブエージェントとしての定義は <a href="https://github.com/nogataka/dev-harness/blob/main/agents/reviewer.md">agents/reviewer.md</a> にあります。厳密な設定では、受入条件を崩す反例を探す2人目のレビュアーも走らせます。</div>
+</section>
+
+<section id="s10"><h2><span class="no">10</span>危ない書き込みをフックで止める</h2>
+<p>ここまでの部品は、エージェントが終わったあとに確かめるものでした。最後の部品は、エージェントが動いている最中に、危ない操作をその場で止めます。</p>
+<p>Claude Code には、道具を使う直前に任意のコマンドを挟める「フック」があります。<code>PreToolUse</code> フックは、編集の対象などを JSON で受け取り、終了コード 2 を返すとその操作を取りやめさせます。</p>
+<h3>tools/guard.py</h3>
+<pre><code>"""PreToolUse フック: 守りたい場所への書き込みを、編集の直前に拒否する。"""
+import json
+import sys
+from pathlib import Path
+
+PROTECTED = {".git", ".claude", ".harness", "claude.md"}  # 小文字でそろえて比べる
+
+try:
+    event = json.load(sys.stdin)                       # Claude Code から渡される JSON
+    root = Path(event["cwd"]).resolve()
+    args = event["tool_input"]
+    target = (root / (args.get("file_path") or args["notebook_path"])).resolve()
+    parts = target.relative_to(root).parts            # プロジェクトの外なら ValueError
+    if any(p.casefold() in PROTECTED or p.casefold().startswith(".env") for p in parts):
+        raise ValueError(f"保護された場所です: {target}")
+except Exception as e:
+    print(str(e), file=sys.stderr)                     # 理由は Claude に伝わる
+    sys.exit(2)                                        # 2 = この操作を止める</code></pre>
+<h3>.claude/settings.json</h3>
+<p>ファイルを書き換える道具（Edit・MultiEdit・Write・NotebookEdit）を使う直前に、このスクリプトを呼ぶよう登録します。</p>
+<pre><code>{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|MultiEdit|Write|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "python3 \"$CLAUDE_PROJECT_DIR/tools/guard.py\"" }
+        ]
+      }
+    ]
+  }
+}</code></pre>
+<h3>試す</h3>
+<p>フックは標準入力で JSON を受け取るだけなので、Claude Code がなくても確かめられます。</p>
+<pre><code>$ echo '{"cwd": "'$PWD'", "tool_input": {"file_path": ".env.local"}}' | python3 tools/guard.py
+保護された場所です: /path/to/mini-harness/.env.local
+$ echo $?
+2
+$ echo '{"cwd": "'$PWD'", "tool_input": {"file_path": "calc.py"}}' | python3 tools/guard.py
+$ echo $?
+0</code></pre>
+<p>プロジェクトの外（たとえば <code>/etc/hosts</code>）への書き込みも、<code>relative_to</code> が失敗するので止まります。名前は大文字と小文字をそろえてから比べます。macOS の標準の設定では <code>.ENV</code> と <code>.env</code> が同じファイルを指すため、そのまま比べると抜け道になります。</p>
+<div class="note warn">このフックは「早めに止める」ための仕組みで、安全の境界ではありません。シェルのコマンドを通した書き込みまでは止められません。本番で使うときは、サンドボックス・OS の権限・保護ブランチ・CI と組み合わせてください。</div>
+<div class="note"><span class="tag">DevHarness では</span><a href="https://github.com/nogataka/dev-harness/blob/main/scripts/guard.py">scripts/guard.py</a> と <a href="https://github.com/nogataka/dev-harness/blob/main/hooks/hooks.json">hooks/hooks.json</a> が同じ考え方のフックで、プラグインとして入れると自動で登録されます。ただし現在の DevHarness のフックは Edit と Write だけを対象にし、名前の大文字と小文字は区別して比べます。mini_harness はここを一歩広げています。</div>
+</section>
+
+<section id="s11"><h2><span class="no">11</span>つなげて動かす</h2>
+<p>部品がそろったので、通しで動かします。設定をコミットしてから実行します。</p>
+<pre><code>git add .
+git commit -m "ハーネスを追加"
+python3 mini_harness.py .harness/tasks/double.json</code></pre>
+<pre><code>$ python3 mini_harness.py .harness/tasks/double.json
+[NEW]
+[PLANNED]
+[IMPLEMENTING]
+[VERIFYING]
+  lint   PASS
+  test   FAIL
+[VERIFYING]
+[IMPLEMENTING]
+[VERIFYING]
+  lint   PASS
+  test   PASS
+[VERIFYING]
+[AWAITING_REVIEW]
+[AWAITING_CI]</code></pre>
+<p>出力を順に読むと、ハーネスの働きが見えます。</p>
+<ol class="steps">
+<li><b>1回目の実装</b>偽エージェントは <code>x * 3</code> に書き換え、「直しました。完了です。」と出力しました（<code>agent-1.log</code>）。</li>
+<li><b>検査で不合格</b>ハーネスはその言葉を信じず、テストを実行して <code>FAIL</code> を見つけました（<code>1-test.log</code>）。</li>
+<li><b>やり直し</b>落ちた検査とログの場所を渡され、偽エージェントは <code>x * 2</code> に直しました。</li>
+<li><b>検査に合格</b>2つの検査がどちらも終了コード 0 で通りました。</li>
+<li><b>レビューに合格</b>レビュアーが受入条件2つをどちらも PASS と判定しました。</li>
+<li><b>AWAITING_CI で止まる</b>ここから先は人か CI の確認です。ハーネスは完了とは書きません。</li>
+</ol>
+<figure>
+<svg viewBox="0 0 880 196" role="img" aria-label="mini_harness の状態の移り変わり">
+<defs><marker id="sa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#173F73"/></marker></defs>
+<g font-size="12" font-family="ui-monospace,Menlo,monospace">
+<rect x="14" y="30" width="76" height="34" rx="3" fill="#E8EEF6" stroke="#173F73"/><text x="52" y="52" text-anchor="middle" fill="#0F2C52">NEW</text>
+<rect x="116" y="30" width="96" height="34" rx="3" fill="#E8EEF6" stroke="#173F73"/><text x="164" y="52" text-anchor="middle" fill="#0F2C52">PLANNED</text>
+<rect x="238" y="30" width="134" height="34" rx="3" fill="#173F73"/><text x="305" y="52" text-anchor="middle" fill="#fff">IMPLEMENTING</text>
+<rect x="420" y="30" width="112" height="34" rx="3" fill="#173F73"/><text x="476" y="52" text-anchor="middle" fill="#fff">VERIFYING</text>
+<rect x="566" y="30" width="150" height="34" rx="3" fill="#E8EEF6" stroke="#173F73"/><text x="641" y="52" text-anchor="middle" fill="#0F2C52">AWAITING_REVIEW</text>
+<rect x="744" y="30" width="122" height="34" rx="3" fill="#E6F3EB" stroke="#2E7D4F"/><text x="805" y="52" text-anchor="middle" fill="#2E7D4F">AWAITING_CI</text>
+<line x1="90" y1="47" x2="114" y2="47" stroke="#173F73" stroke-width="1.5" marker-end="url(#sa)"/>
+<line x1="212" y1="47" x2="236" y2="47" stroke="#173F73" stroke-width="1.5" marker-end="url(#sa)"/>
+<line x1="372" y1="47" x2="418" y2="47" stroke="#173F73" stroke-width="1.5" marker-end="url(#sa)"/>
+<line x1="532" y1="47" x2="564" y2="47" stroke="#173F73" stroke-width="1.5" marker-end="url(#sa)"/>
+<line x1="716" y1="47" x2="742" y2="47" stroke="#173F73" stroke-width="1.5" marker-end="url(#sa)"/>
+<path d="M476,30 L476,12 L305,12 L305,28" fill="none" stroke="#173F73" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#sa)"/>
+<text x="390" y="9" text-anchor="middle" fill="#566070" font-family="sans-serif" font-size="11">不合格ならもう一度</text>
+<rect x="330" y="128" width="220" height="36" rx="3" fill="#F8E8E8" stroke="#A33A3A"/><text x="440" y="151" text-anchor="middle" fill="#A33A3A">BLOCKED（reason に理由）</text>
+<g stroke="#A33A3A" stroke-width="1.2" stroke-dasharray="3 3" fill="none">
+<path d="M52,64 L52,100 L400,100 L400,126"/><path d="M164,64 L164,100"/><path d="M305,64 L305,100"/><path d="M476,64 L476,100 L480,100 L480,126"/><path d="M641,64 L641,100 L480,100"/>
+</g>
+<text x="564" y="180" fill="#566070" font-family="sans-serif" font-size="11.5">どこからでも、決まりに反したらここで止まる</text>
+</g></svg>
+<figcaption>state.json の phase の移り変わり。途中で止まったときは BLOCKED と理由が残ります</figcaption>
+</figure>
+<h3>残った記録</h3>
+<pre><code>$ ls .harness/runs/&lt;run ID&gt;/
+1-lint.log  1-test.log  2-lint.log  2-test.log
+agent-1.log  agent-2.log  review.log  state.json</code></pre>
+<p>差分はふだんどおり <code>git diff</code> で確かめます。ハーネスはコミットも push もしません。取り込むかどうかを決めるのは人です。</p>
+<p>もう一度動かすときは、<code>git restore calc.py</code> でバグ入りの状態に戻してから実行します。書き換わった <code>calc.py</code> が未コミットのままだと、ハーネスは始めずに止まります。</p>
+</section>
+
+<section id="s12"><h2><span class="no">12</span>本物の Claude Code につなぐ</h2>
+<p>偽エージェントで仕組みを確かめたら、設定の <code>agent</code> と <code>reviewer</code> の2行を Claude Code に差し替えます。<code>commands</code> と <code>locked</code> はそのまま残します。ハーネスの本体は1行も変えません。これが、エージェントとハーネスを分けておく利点です。</p>
+<pre><code>{
+  "agent": ["claude", "-p", "{prompt}", "--permission-mode", "acceptEdits"],
+  "reviewer": ["claude", "-p", "{prompt}", "--output-format", "json",
+               "--tools", "Read,Grep,Glob", "--permission-mode", "dontAsk"],
+  "commands": {
+    "lint": ["python3", "-m", "py_compile", "calc.py"],
+    "test": ["python3", "-m", "unittest", "-q"]
+  },
+  "locked": ["test_calc.py", "tools/", ".gitignore"]
+}</code></pre>
+<table>
+<tr><th>オプション</th><th>意味</th></tr>
+<tr><td><code>-p</code></td><td>対話せず、1回きりの依頼を処理して終わります</td></tr>
+<tr><td><code>--permission-mode acceptEdits</code></td><td>エージェントに、ファイルの編集を確認なしで許します</td></tr>
+<tr><td><code>--tools Read,Grep,Glob</code></td><td>レビュアーには読む道具だけを持たせます</td></tr>
+<tr><td><code>--output-format json</code></td><td>結果を JSON の外箱に入れて返します。<code>review_passed</code> がこれを外して読みます</td></tr>
+</table>
+<div class="note warn">本物のエージェントを呼ぶと、Claude の利用料がかかります。最初は課題を小さくし、<code>max_attempts</code> を 1 にして1回だけ試すのがおすすめです。また <code>acceptEdits</code> のエージェントはフォルダの中のファイルを書き換えます。練習用の使い捨てのフォルダで試し、秘密情報や大事なファイルのあるフォルダでは動かさないでください。</div>
+</section>
+
+<section id="map"><h2><span class="no">13</span>DevHarness との対応</h2>
+<p>ここまで作った部品と、DevHarness の実装の対応です。DevHarness は、それぞれの部品を実際の開発で使える強さにしたものと考えると読みやすくなります。</p>
+<table>
+<tr><th>部品</th><th>mini_harness</th><th>DevHarness</th><th>DevHarness で加わること</th></tr>
+<tr><td>タスク契約</td><td><code>validate_task</code></td><td><code>schemas/task.schema.json</code>・<code>controller/run.py</code></td><td>調査用の type、仕様との対応表（task-link）</td></tr>
+<tr><td>承認ゲート</td><td><code>requires_approval</code> の確認</td><td><code>controller/run.py</code>・<code>controller/request_task.py</code></td><td>依頼文から案を作る、案のハッシュ固定、承認は1回だけ使える</td></tr>
+<tr><td>記録</td><td><code>Run</code></td><td><code>controller/run.py</code>・<code>controller/log_redaction.py</code></td><td>ログの伏せ字、利用量と費用の記録、全体の時間上限</td></tr>
+<tr><td>検査ゲート</td><td><code>run_gates</code></td><td><code>policies/quality.json</code>・<code>controller/verification.py</code></td><td>4つの検査を必須に、受入条件ごとの確認、影響範囲の確認</td></tr>
+<tr><td>やり直し</td><td>ループと <code>feedback</code></td><td><code>controller/run.py</code>・<code>skills/run/playbooks/</code></td><td>作業の種類ごとの手順書と共通の原則を毎回渡す</td></tr>
+<tr><td>改ざん検知</td><td><code>fingerprint</code>・<code>digest</code></td><td><code>controller/quality.py</code></td><td>権限・リンクも含めた指紋、再開時の照合</td></tr>
+<tr><td>独立レビュー</td><td><code>review</code></td><td><code>controller/run.py</code>・<code>controller/quality.py</code>・<code>agents/reviewer.md</code></td><td>JSON Schema での形の固定、反例を探す2人目のレビュアー</td></tr>
+<tr><td>フック</td><td><code>tools/guard.py</code></td><td><code>scripts/guard.py</code>・<code>hooks/hooks.json</code></td><td>プラグインとして自動で登録（対象は Edit と Write）</td></tr>
+</table>
+<p>このほか DevHarness には、mini_harness にない仕組みもあります。中断した実行の再開（recovery）、複数の候補を比べる Arena、作業を分けて並べる Swarm、組織で決まりを強制する管理ポリシーなどです。詳しくは<a href="commands.html">コマンド一覧</a>を参照してください。</p>
+</section>
+
+<section id="next"><h2><span class="no">14</span>練習問題</h2>
+<p>手を動かして理解を確かめたい方向けに、mini_harness を育てる課題を置いておきます。どれも DevHarness に答えがあります。</p>
+<table>
+<tr><th>課題</th><th>ヒント</th></tr>
+<tr><td>実行全体の時間上限 <code>max_wall_seconds</code> を足す</td><td>開始時刻を覚えておき、<code>execute</code> に渡す <code>timeout</code> を残り時間で小さくします</td></tr>
+<tr><td>型検査の検査ゲートを足す</td><td>コードは変えず、<code>config.json</code> の <code>commands</code> に1行足すだけで動きます</td></tr>
+<tr><td>読み取り専用の <code>investigation</code> を足す</td><td>実装のループに入る前に分岐し、読む道具だけのエージェントに報告させます</td></tr>
+<tr><td>止まった実行を再開する <code>resume</code> を足す</td><td><code>state.json</code> に残した指紋と今の指紋が一致するときだけ、レビューから続けます</td></tr>
+<tr><td>ログから秘密を伏せる</td><td>ログに書く前に、<code>API_KEY=</code> のような項目の値を置き換えます</td></tr>
+</table>
+<div class="cta-band"><div><h3>仕組みが分かったら、DevHarness を使ってみる</h3><p>ここで作った部品が、実際の開発で使える形でそろっています。</p></div>
+<div><a class="btn primary" href="install.html">インストールガイドへ</a></div></div>
+</section>
+
+</main></div>
+<footer class="site-foot"><div class="in">
+<span>DevHarness ・ MIT License ・ Claude Code 用の開発ハーネス</span>
+<span><a href="https://github.com/nogataka/dev-harness">GitHub</a> ・ <a href="install.html">インストール</a> ・ <a href="usage.html">使い方</a> ・ <a href="learn.html">ハーネスを学ぶ</a> ・ <a href="commands.html">コマンド</a></span>
+</div></footer>
+</body>
+</html>

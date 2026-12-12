@@ -1,0 +1,9 @@
+{
+  "agent": ["python3", "tools/fake_agent.py", "{prompt}"],
+  "reviewer": ["python3", "tools/fake_reviewer.py", "{prompt}"],
+  "commands": {
+    "lint": ["python3", "-m", "py_compile", "calc.py"],
+    "test": ["python3", "-m", "unittest", "-q"]
+  },
+  "locked": ["test_calc.py", "tools/", ".gitignore"]
+}

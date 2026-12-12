@@ -126,3 +126,4 @@ main section{overflow-x:auto}
   .site-head nav{gap:12px;font-size:12.5px}
 }
 @media (max-width:560px){.lp-hero h1{font-size:28px}.lp-hero .facts{gap:14px}.term{font-size:11px}.strip .in{grid-template-columns:1fr}.brand{font-size:14px}.site-head nav a.hide-sm{display:none}}
+td code{overflow-wrap:anywhere}
